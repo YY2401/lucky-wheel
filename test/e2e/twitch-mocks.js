@@ -77,6 +77,10 @@ function installMocks() {
       const req = JSON.parse(opts.body);
       M.sheetCalls.push(req);
       if (M.failSheet > 0) { M.failSheet--; return Promise.reject(new TypeError('Failed to fetch')); }
+      // mock.year：need＝還沒開新年度、old＝舊版程式；沒設＝已經開好
+      const my = ls('mock.year', ''); const py = String(req.date || '').slice(0, 4);
+      if (req.action === 'ping' && req.columns && !req.columns.length) return json(my === 'need' && M.newYear !== Number(py) ? { ok: true, problems: [`還沒有 ${py} 年 1 月的分頁（「1月」分頁是 ${py - 1} 年的），請在轉盤網頁按「開新年度」`] } : { ok: true, sheet: my === 'old' ? '1月' : `${py}-1月`, problems: [] });
+      if (req.action === 'newYear' && !req.year) return json({ ok: false, fatal: my !== 'old', error: my === 'old' ? '未知的動作：newYear' : '年份不對' });
       if (req.action === 'ping') return json({ ok: true, title: '轉盤紀錄', viewers: 216, sheet: '10月', columns: { '1點': 'AA', '3點': 'AB', '5點': 'AC' }, heads: ['1點', '3點', '5點', 'Q版塗鴉', '新欄位'], noLogin: ['夜貓子'], problems: [] });
       if (req.action === 'newYear') { M.newYear = req.year; M.rowErrors = {}; return json({ ok: true, year: req.year, created: Array.from({ length: 12 }, (_, i) => `${req.year}-${i + 1}月`), renamed: Array.from({ length: 12 }, (_, i) => `${req.year - 1}-${i + 1}月`), warnings: [], summaryCells: 98 }); }
       if (req.action === 'move') return json({ ok: true, results: req.records.map((r) => ({ id: r.id, ok: true, cell: `10月!AB${50}`, name: `${r.to.display}(${r.to.login})` })) });

@@ -562,3 +562,14 @@ test('點歌：門檻、封鎖、同一首、每人上限都不排，列進「�
   const v = tw.songView(s, rule);
   assert.deepEqual([v.now.videoId, v.next.length, v.maxSec], ['AAAAAAAAAA1', 1, 360]);
 });
+
+// ---------- 跨年提醒 ----------
+test('跨年提醒：12 月查明年、1 月查今年，其他月份不查；看得懂新舊試算表的回應', () => {
+  assert.deepEqual(tw.yearTarget(new Date(2026, 11, 29)), { year: 2027, date: '2027-01-01' });
+  assert.deepEqual(tw.yearTarget(new Date(2027, 0, 5)), { year: 2027, date: '2027-01-05' });
+  assert.equal(tw.yearTarget(new Date(2027, 1, 1)), null);
+  assert.equal(tw.yearState({ ok: true, problems: ['還沒有 2027 年 1 月的分頁，請在轉盤網頁按「開新年度」'] }, 2027), 'need');
+  assert.equal(tw.yearState({ ok: true, sheet: '2027-1月', problems: [] }, 2027), 'done');
+  assert.equal(tw.yearState({ ok: true, sheet: '1月', problems: [] }, 2027), 'unsure');
+  assert.equal(tw.yearState({ ok: false }, 2027), 'unknown');
+});

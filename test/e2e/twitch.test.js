@@ -605,6 +605,53 @@ if (!H.chromePath()) {
     assert.deepEqual(page.errors, []);
   });
 
+  test('沒連試算表：轉盤後上方出現紅色提醒，按了到步驟 3；連上後自動補寫、提醒消失', async (t) => {
+    const page = await open(t, { config: { ...READY, scriptUrl: '', sheetOk: '' } });
+    await waitFor(() => page.evaluate(() => window.__tw.subscribed));
+    assert.equal(await page.$eval('#alert', (e) => e.classList.contains('hidden')), true); // 還沒有結果要寫：不打擾
+    await page.click('#testSpin'); await H.sleep(300); // 試轉不寫入，也不提醒
+    assert.equal(await page.$eval('#alert', (e) => e.classList.contains('hidden')), true);
+    await page.evaluate(() => window.__tw.redeem({ id: 'ns1', user_login: 'xiaomei', user_name: '小美', reward: { id: 'rw1', title: '轉' } }));
+    await waitFor(() => page.$eval('#alertText', (e) => /沒有連接試算表：有 1 筆/.test(e.textContent)), 15000);
+    assert.equal(await page.$eval('#alert', (e) => e.classList.contains('soft')), false);
+    assert.match(await page.$eval('#recordList', (e) => e.textContent), /還沒寫入：沒有連接試算表/);
+    await page.click('#alertBtn');
+    assert.equal(await page.$eval('#step3', (e) => e.classList.contains('tab-hidden')), false);
+    await page.type('#scriptUrl', 'https://script.google.com/macros/s/ABC/exec');
+    await page.click('#testSheet');
+    await waitFor(async () => (await records(page)).find((r) => r.id === 'ns1').status === 'ok');
+    await waitFor(() => page.$eval('#alert', (e) => e.classList.contains('hidden')));
+    assert.deepEqual(page.errors, []);
+  });
+
+  // 把網頁的日期固定在 2026-12-29（時間照走）
+  const december = (year) => async (page) => {
+    await page.evaluateOnNewDocument(() => { const R = Date; const gap = new R(2026, 11, 29, 12).getTime() - R.now(); window.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + gap); } static now() { return R.now() + gap; } }; });
+    await page.evaluate((y) => localStorage.setItem('mock.year', JSON.stringify(y)), year);
+  };
+  test('跨年提醒：12 月還沒開明年就出現黃色提醒，按一下開好後消失；檢查時不會改到試算表', async (t) => {
+    const page = await open(t, { before: december('need') });
+    await waitFor(() => page.$eval('#alertText', (e) => /快跨年了.*2027/.test(e.textContent)));
+    assert.equal(await page.$eval('#alert', (e) => e.classList.contains('soft')), true);
+    assert.deepEqual(await page.evaluate(() => window.__tw.sheetCalls.map((c) => c.action)), ['ping']);
+    await page.click('#alertBtn'); await H.sleep(200);
+    assert.equal(await page.$eval('#confirmInput', (e) => e.value), '2027');
+    await page.click('#confirmOk');
+    await waitFor(() => page.$eval('#confirmTitle', (e) => /2027 年的分頁建好了/.test(e.textContent)));
+    await page.click('#confirmOk');
+    await waitFor(() => page.$eval('#alert', (e) => e.classList.contains('hidden')));
+    assert.deepEqual(page.errors, []);
+  });
+
+  test('跨年提醒：試算表程式是舊版時，提醒要先更新並打開更新步驟', async (t) => {
+    const page = await open(t, { before: december('old') });
+    await waitFor(() => page.$eval('#alertText', (e) => /要更新試算表程式/.test(e.textContent)));
+    await page.click('#alertBtn');
+    assert.equal(await page.$eval('#scriptUpdate', (e) => e.open), true);
+    assert.equal(await page.$eval('#step3', (e) => e.classList.contains('tab-hidden')), false);
+    assert.deepEqual(page.errors, []);
+  });
+
   test('說明選單：功能總覽、快速上手可以直接用網頁看', async (t) => {
     const page = await open(t);
     await page.click('#openHelp'); await H.sleep(200);

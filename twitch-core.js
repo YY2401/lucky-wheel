@@ -357,6 +357,22 @@
       .sort((a, b) => String(a.at).localeCompare(String(b.at)));
   }
 
+  // ---------- 跨年提醒 ----------
+  // 現在要確認哪一年的分頁建好了沒：12 月先看明年 1/1，1 月看今年當天；其他月份不用查（回 null）
+  function yearTarget(now = new Date()) {
+    const y = now.getFullYear(); const m = now.getMonth() + 1;
+    if (m === 12) return { year: y + 1, date: `${y + 1}-01-01` };
+    if (m === 1) return { year: y, date: dayKey(now) };
+    return null;
+  }
+  // 測試連線的回應 → 'need' 還沒開新年度 / 'done' 開好了 / 'unsure' 分頁沒寫年份，也可能是舊版程式（要再確認）
+  function yearState(res, year) {
+    if (!res || !res.ok) return 'unknown';
+    if ((res.problems || []).some((p) => /開新年度/.test(p))) return 'need';
+    if (String(res.sheet || '').startsWith(`${year}-`)) return 'done';
+    return res.sheet ? 'unsure' : 'unknown';
+  }
+
   // 改記給別人：送給 Apps Script 的「從誰移到誰」
   const forMove = (r) => ({ id: r.id, seq: r.moveSeq || 1, date: r.date, column: r.column, from: { login: r.login, display: r.display, uid: r.userId || '' }, to: { login: r.moveTo.login, display: r.moveTo.display, uid: r.moveTo.userId || '' } });
 
@@ -407,5 +423,5 @@
     return { cfg: next, add: payload.hold.filter((r) => !have.has(r.id)) };
   }
 
-  return { DEFAULT_SONGS, normalizeSongs, youtubeId, admitSong, nextSong, songView, DEFAULT_PARTY, normalizeParty, partyEntry, admitParty, nextRound, removeParty, partyView, DEFAULT_TRIGGERS, DEFAULT_PRIZES2, normalizeTriggers, bitsSpins, triggerSpins, setCarry, proxyTarget, forMove, SHEET_COLUMNS, buildMove, encodeMove, decodeMove, applyMove, DEFAULT_PRIZES, DEFAULT_TW, HOLD_MS, normalizeTwPrize, normalizeTwConfig, parseViewer, dayKey, makeRecord, forSheet, viewerLabel, scriptWithKey, dueTwitchUpdates, nextHoldExpiry, missedRedemptions };
+  return { yearTarget, yearState, DEFAULT_SONGS, normalizeSongs, youtubeId, admitSong, nextSong, songView, DEFAULT_PARTY, normalizeParty, partyEntry, admitParty, nextRound, removeParty, partyView, DEFAULT_TRIGGERS, DEFAULT_PRIZES2, normalizeTriggers, bitsSpins, triggerSpins, setCarry, proxyTarget, forMove, SHEET_COLUMNS, buildMove, encodeMove, decodeMove, applyMove, DEFAULT_PRIZES, DEFAULT_TW, HOLD_MS, normalizeTwPrize, normalizeTwConfig, parseViewer, dayKey, makeRecord, forSheet, viewerLabel, scriptWithKey, dueTwitchUpdates, nextHoldExpiry, missedRedemptions };
 });

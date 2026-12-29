@@ -8,8 +8,8 @@
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('tw.theme') || 'light'; } catch (e) { document.documentElement.dataset.theme = 'light'; }</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=75">
-<link rel="stylesheet" href="twitch.css?v=75">
+<link rel="stylesheet" href="style.css?v=76">
+<link rel="stylesheet" href="twitch.css?v=76">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js"></script>
 </head>
 <body class="tw">
@@ -120,7 +120,7 @@
         </li>
       </ol>
       <div class="tw-check hidden" id="sheetResult"></div>
-      <details class="tw-more">
+      <details class="tw-more" id="scriptUpdate">
         <summary>之後改了程式碼要重新部署嗎？</summary>
         <p class="hint">一般不需要再碰。若你按了「換一組暗號」或這個網頁更新了程式碼，請重新複製貼上，然後用 <b>部署 → 管理部署作業 → ✏️ 編輯 → 版本選「新版本」→ 部署</b>，網址會保持不變。</p>
         <button class="btn" id="newSheetKey">換一組暗號</button>
@@ -393,12 +393,12 @@
 </div>
 <div id="toast"></div>
 
-<script src="core.js?v=75"></script>
-<script src="twitch-core.js?v=75"></script>
-<script src="wheel.js?v=75"></script>
-<script src="ui.js?v=75"></script>
-<script src="store.js?v=75"></script>
-<script src="sync.js?v=75"></script>
-<script src="twitch.js?v=75"></script>
+<script src="core.js?v=76"></script>
+<script src="twitch-core.js?v=76"></script>
+<script src="wheel.js?v=76"></script>
+<script src="ui.js?v=76"></script>
+<script src="store.js?v=76"></script>
+<script src="sync.js?v=76"></script>
+<script src="twitch.js?v=76"></script>
 </body>
 </html>

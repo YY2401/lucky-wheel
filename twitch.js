@@ -720,6 +720,8 @@
 
     // 最上方的提醒列：只顯示最要緊的一件事
     let alert = null;
+    // 搬到 OBS 面板後，這個分頁的設定不再使用，不用提醒
+    const unsent = cfg.movedToObs && !isDock ? 0 : records.filter((r) => r.status === 'pending').length;
     if (Twitch.state === 'expired') alert = { text: Twitch.error, btn: '重新連接 Twitch', act: () => Twitch.login() };
     else if (Twitch.state === 'error') alert = { text: Twitch.error, btn: '到設定', act: () => showSetup(1) };
     else if (missed.length) alert = { text: `網頁關著時有 ${missed.length} 筆兌換還沒轉`, btn: '查看並補轉', act: openCatchup };
@@ -731,10 +733,14 @@
       alert = yearErr ? { text: `有 ${failed} 筆沒寫進試算表：${yearErr.error}`, btn: '開新年度', act: () => openNewYear(Number(yearErr.date.slice(0, 4))) }
         : { text: `有 ${failed} 筆沒寫進試算表：${err.error}`, btn: '全部重新寫入', act: retryAll };
     }
+    else if (unsent && !cfg.scriptUrl) alert = { text: `${isDock ? '這個 OBS 面板' : '這個瀏覽器'}沒有連接試算表：有 ${unsent} 筆結果還沒寫進去（紀錄都還在，連上後會自動補寫）`, btn: '連接試算表', act: () => showSetup(3) };
+    else if (yearCheck.state === 'need') alert = { text: new Date().getFullYear() < yearCheck.year ? `快跨年了：試算表還沒有 ${yearCheck.year} 年的分頁，1 月 1 日起會寫不進去` : `試算表還沒有 ${yearCheck.year} 年的分頁，轉盤結果會寫不進去`, btn: `開 ${yearCheck.year} 年`, act: () => openNewYear(yearCheck.year), soft: new Date().getFullYear() < yearCheck.year };
+    else if (yearCheck.state === 'old') alert = { text: `跨年前要更新試算表程式：現在的是舊版，${yearCheck.year} 年的結果可能會寫進去年的分頁`, btn: '看怎麼更新', act: showScriptUpdate, soft: true };
     else if (Twitch.extraError === 'scope') alert = { text: '要收到小奇點、訂閱通知，請重新連接 Twitch 一次（多兩項讀取權限）', btn: '重新連接 Twitch', act: () => Twitch.login() };
     else if (Twitch.extraError) alert = { text: Twitch.extraError, btn: '到設定', act: () => showSetup(7) };
     else if (auth && auth.userId && auth.scopes && !Twitch.canManage) alert = { text: '新功能：重新連接 Twitch 一次，就能補抓網頁關著時的兌換、撤銷時退點', btn: '重新連接 Twitch', act: () => Twitch.login() };
     $('#alert').classList.toggle('hidden', !alert);
+    $('#alert').classList.toggle('soft', !!(alert && alert.soft)); // 黃色＝提醒，還沒出問題
     if (alert) { $('#alertText').textContent = alert.text; $('#alertBtn').textContent = alert.btn; $('#alertBtn').onclick = alert.act; }
     $('#retryAll').classList.toggle('hidden', !failed);
   }
@@ -761,7 +767,7 @@
       return `<li class="st-${r.status}">
         <span class="tw-dot" style="--c:${esc(r.color || '#888')}"></span>
         <span class="tw-li-main">${esc(r.display || r.login)} → <b>${esc(r.prize)}</b></span>
-        <span class="tw-li-sub">${fmtTime(r.time)} · <span class="tw-st">${STATUS_TEXT[r.status] || r.status}</span>${detail ? ` · ${esc(detail.replace(/^ · /, ''))}` : ''}</span>
+        <span class="tw-li-sub">${fmtTime(r.time)} · <span class="tw-st">${r.status === 'pending' && !cfg.scriptUrl ? '還沒寫入：沒有連接試算表' : STATUS_TEXT[r.status] || r.status}</span>${detail ? ` · ${esc(detail.replace(/^ · /, ''))}` : ''}</span>
         <span class="tw-li-act">${actions}${move}</span></li>`;
     }).join('') : '<li class="tw-empty">還沒有紀錄。觀眾兌換後會出現在這裡。</li>';
   }
@@ -917,6 +923,23 @@
       $('#copyScript').textContent = '✓ 已複製（再按一次可重新複製）';
     } catch (e) { toast(`複製失敗：${e.message}`, 6000); }
   };
+  // 跨年提醒：12 月、1 月時問試算表新的一年開好了沒（只檢查，不會改到試算表）
+  const yearCheck = { year: 0, state: '' };
+  async function checkYear() {
+    const t = T.yearTarget();
+    if (!t || !leader || !cfg.scriptUrl || (cfg.movedToObs && !isDock)) { yearCheck.state = ''; renderStatus(); return; }
+    try {
+      let state = T.yearState(await sheetPost({ action: 'ping', date: t.date, columns: [] }), t.year);
+      if (state === 'unsure') { // 用不可能的年份試探：新版會回「年份不對」（什麼都不改），舊版不認得這個動作
+        const probe = await sheetPost({ action: 'newYear', year: 0 });
+        state = /未知的動作/.test(probe.error || '') ? 'old' : 'done';
+      }
+      Object.assign(yearCheck, { year: t.year, state });
+    } catch { /* 連不到試算表：下次再查，寫入失敗另外有提醒 */ }
+    renderStatus();
+  }
+  function showScriptUpdate() { showSetup(3); const d = $('#scriptUpdate'); d.open = true; d.scrollIntoView({ block: 'center' }); }
+
   // 開新年度：在同一份試算表建好今年的月份分頁，總表接著累積
   async function openNewYear(year) {
     if (!cfg.scriptUrl) { toast('請先完成步驟 3 連接試算表'); return; }
@@ -932,7 +955,7 @@
     if (!res.ok) { await dialog({ title: '開新年度沒有完成', message: res.error || '失敗', okLabel: '知道了' }); return; }
     const warn = (res.warnings || []).length ? `\n\n要注意：\n・${res.warnings.join('\n・')}` : '';
     await dialog({ title: `${yy} 年的分頁建好了`, message: `建立了 ${res.created.length} 個月份分頁${res.renamed.length ? `，舊分頁改名為「${res.renamed[0]}」等 ${res.renamed.length} 個` : ''}，總表更新了 ${res.summaryCells || 0} 格公式。${warn}\n\n卡住的紀錄會自動補寫。`, okLabel: '好' });
-    retryAll();
+    retryAll(); checkYear();
   }
   $('#newYearBtn').onclick = () => openNewYear();
   $('#newSheetKey').onclick = async () => {
@@ -964,7 +987,7 @@
       cfg.scriptUrl = url; cfg.sheetOk = problems.length ? '' : url;
       if (Array.isArray(res.heads) && res.heads.length) cfg = T.normalizeTwConfig({ ...cfg, sheetColumns: res.heads }); // 「寫到哪一欄」改用試算表實際的欄名
       saveCfg(); renderPrizes();
-      Writer.state = 'idle'; Writer.kick();
+      Writer.state = 'idle'; Writer.kick(); checkYear();
     } catch (e) {
       box.classList.add('bad'); box.textContent = `✗ ${e.message}`;
     } finally { $('#testSheet').disabled = false; renderSetup(); renderStatus(); }
@@ -1310,4 +1333,5 @@
   // Twitch 規定要定期檢查 token；順便發現過期
   setInterval(() => { if (auth && Twitch.state === 'online') Twitch.validate().then(() => renderStatus()); }, 60 * 60 * 1000);
   setInterval(renderStatus, 60 * 1000);
+  checkYear(); setInterval(checkYear, 6 * 60 * 60 * 1000); // 開著好幾天沒關也會提醒
 })();
