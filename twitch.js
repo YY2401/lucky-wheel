@@ -963,7 +963,7 @@
   }
   $('#newYearBtn').onclick = () => openNewYear();
   $('#newSheetKey').onclick = async () => {
-    if (!(await dialog({ title: '換一組暗號？', message: '換了之後，舊的程式碼就不能寫入了。要重新複製程式碼、貼到 Apps Script，並重新部署（管理部署作業 → 編輯 → 新版本）。', okLabel: '換', danger: true }))) return;
+    if (!(await dialog({ title: '換一組暗號？', message: '換了之後，舊的程式碼就不能寫入了。要重新複製程式碼、貼到 Apps Script，並重新部署（管理部署作業 → 編輯 → 建立新版本）。', okLabel: '換', danger: true }))) return;
     cfg = T.normalizeTwConfig({ ...cfg, sheetKey: '', sheetOk: '' }); saveCfg();
     $('#copyScript').textContent = '複製程式碼'; renderSetup(); toast('已換新暗號，請重新複製程式碼');
   };
