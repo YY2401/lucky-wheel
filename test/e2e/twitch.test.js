@@ -649,6 +649,12 @@ if (!H.chromePath()) {
     await page.click('#alertBtn');
     assert.equal(await page.$eval('#scriptUpdate', (e) => e.open), true);
     assert.equal(await page.$eval('#step3', (e) => e.classList.contains('tab-hidden')), false);
+    // 直接按「開新年度」：說明要先更新，不丟程式錯誤訊息
+    await page.evaluate(() => { document.querySelector('#scriptUpdate').open = false; const f = window.fetch; window.fetch = (u, o) => (String((o || {}).body).includes('"newYear"') ? Promise.resolve(new Response(JSON.stringify({ ok: false, error: '未知的動作：newYear' }))) : f(u, o)); document.querySelector('#newYearBtn').click(); });
+    await H.sleep(200); await page.click('#confirmOk');
+    await waitFor(() => page.$eval('#confirmTitle', (e) => e.textContent === '要先更新試算表程式'));
+    await page.click('#confirmOk');
+    await waitFor(() => page.$eval('#scriptUpdate', (e) => e.open));
     assert.deepEqual(page.errors, []);
   });
 

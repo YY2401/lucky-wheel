@@ -952,6 +952,10 @@
     toast('建立中，大約需要半分鐘…', 30000);
     let res;
     try { res = await sheetPost({ action: 'newYear', year: yy }); } catch (e) { toast(`開新年度失敗：${e.message}`, 8000); return; }
+    if (!res.ok && /未知的動作/.test(res.error || '')) { // 試算表裡的程式是舊版
+      if (await dialog({ title: '要先更新試算表程式', message: '試算表裡的程式是舊版，還不會開新年度。試算表沒有被改到。更新一次就可以，網址不會變。', okLabel: '看怎麼更新' })) showScriptUpdate();
+      return;
+    }
     if (!res.ok) { await dialog({ title: '開新年度沒有完成', message: res.error || '失敗', okLabel: '知道了' }); return; }
     const warn = (res.warnings || []).length ? `\n\n要注意：\n・${res.warnings.join('\n・')}` : '';
     await dialog({ title: `${yy} 年的分頁建好了`, message: `建立了 ${res.created.length} 個月份分頁${res.renamed.length ? `，舊分頁改名為「${res.renamed[0]}」等 ${res.renamed.length} 個` : ''}，總表更新了 ${res.summaryCells || 0} 格公式。${warn}\n\n卡住的紀錄會自動補寫。`, okLabel: '好' });
